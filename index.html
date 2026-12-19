@@ -199,7 +199,7 @@ body.export .readout{color:transparent}
   <h2>把七个答案，绕成一个球</h2>
   <div class="sub">一条数据带绕着球转 · 按住拖动，球和字一起转 · 松手还会滑一会儿</div>
   <div class="orb-wrap" id="orbWrap"><canvas id="orbCv"></canvas></div>
-  <div class="asc-cap">ORBITAL TYPE · 一条数据带 · 67 点 = 67 人 · 字随光标胀</div>
+  <div class="asc-cap">ORBITAL TYPE · 一条数据带 · 214 点 / 67 人 · 字随光标胀</div>
 </section>
 <section class="sec asc-sec" id="s7">
   <div class="kick"><span class="no">08</span><span>样本量 · 67</span></div>
@@ -1238,6 +1238,114 @@ if(!STILL){
   const fn=document.querySelector(".fnote");
   if(fn)veil(fn);
   kick();
+  window.FX={split:split,locate:locate,clear:clear,RX:RX};
+})();
+
+/* ── 全文涟漪：指针划过，整行字像水面起伏；近处标题字化成 ASCII ── */
+(function pageRipple(){
+  if(!window.FX)return;
+  const Q=new URLSearchParams(location.search);
+  if(Q.get("noripple")==="1")return;
+  if(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  const RAMP=" .:-=+*#%@", LA=RAMP.length-1;
+  const R=214, FRZ=Q.get("rf");
+  const SEL=".wrap h2,.wrap p,.wrap .sub,.wrap .src,.wrap .kick,.wrap .foot span,.wrap .asc-cap,.wrap .hint,.wrap .fnote,.wrap .hero-meta div,.wrap .hero-meta span";
+  const MELT="h2,.hero-meta span,.asc-cap";
+
+  const units=[];
+
+  function textLen(el){return (el.textContent||"").replace(/\s+/g,"").length;}
+
+  function collect(){
+    units.forEach(function(u){u.el.style.top="";u.el.style.transition="";});
+    units.length=0;
+    [].slice.call(document.querySelectorAll(SEL)).forEach(function(el){
+      const n=textLen(el);
+      if(!n)return;
+      const cs=getComputedStyle(el);
+      if(cs.visibility==="hidden"||cs.display==="none")return;
+      const chars=el.matches(MELT)?[].slice.call(el.querySelectorAll("x-c")):[];
+      units.push({el:el,rel:cs.position!=="static",tm:0,chars:chars,seed:units.length*1.7});
+    });
+  }
+
+  function melt(u,d){
+    let cs=u.chars;
+    if(!cs.length&&u.el.matches(MELT))cs=u.chars=[].slice.call(u.el.querySelectorAll("x-c"));
+    if(!cs.length||cs.length>30)return;
+    for(let j=0;j<cs.length;j++){
+      const c=cs[j];
+      if(c.__o===undefined){
+        c.__o=c.textContent;
+        const w=c.getBoundingClientRect().width;
+        if(w>0){c.style.width=w.toFixed(1)+"px";c.style.textAlign="center";}
+      }
+      const lvl=Math.max(0,1-d/(R*0.82));
+      const s=Math.sin(j*1.42+u.seed-d*0.06);
+      const ch=(s>0.02-lvl)?RAMP.charAt(Math.min(LA,1+Math.floor((0.35+lvl*0.65)*LA*Math.abs(s)))):c.__o;
+      if(c.textContent!==ch)c.textContent=ch;
+    }
+    if(FRZ)return;
+    clearTimeout(u.gm);
+    u.gm=setTimeout(function(){
+      for(let j=0;j<cs.length;j++){
+        const c=cs[j];
+        if(c.__o!==undefined){if(c.textContent!==c.__o)c.textContent=c.__o;c.__o=undefined;c.style.width="";c.style.textAlign="";}
+      }
+    },170);
+  }
+
+  function pulse(x,y,phase){
+    for(let i=0;i<units.length;i++){
+      const u=units[i], r=u.el.getBoundingClientRect();
+      if(!r.width)continue;
+      if(x<r.left-R||x>r.right+R||y<r.top-R||y>r.bottom+R)continue;
+      const cx=r.left+r.width/2, cy=r.top+r.height/2;
+      const d=Math.hypot(cx-x,cy-y);
+      if(d>R)continue;
+      const k=1-0.58*d/R;
+      const wave=Math.sin(d*0.058-phase*Math.PI*2);
+      const off=(-9.2*wave*k).toFixed(2);
+      if(!u.rel)u.el.style.position="relative";
+      u.el.style.transition="top .17s cubic-bezier(.22,.61,.36,1)";
+      u.el.style.top=off+"px";
+      if(d<R*0.82)melt(u,d);
+      if(FRZ)continue;
+      clearTimeout(u.tm);
+      const self=u;
+      u.tm=setTimeout(function(){
+        self.el.style.transition="top .55s cubic-bezier(.22,.61,.36,1)";
+        self.el.style.top="";
+      },300+Math.round(220*(1-k)));
+    }
+  }
+
+  let last=0, gap=0;
+  function onMove(e){
+    const now=performance.now();
+    if(now-last<26)return;
+    last=now; gap++;
+    pulse(e.clientX,e.clientY,(gap%9)/9);
+  }
+  window.addEventListener("pointermove",onMove,{passive:true});
+  window.addEventListener("pointerdown",function(e){pulse(e.clientX,e.clientY,0.25);},{passive:true});
+
+  let rt=0;
+  function rebuild(){clearTimeout(rt);rt=setTimeout(function(){collect();},280);}
+  window.addEventListener("resize",rebuild);
+  if(window.ResizeObserver){try{new ResizeObserver(rebuild).observe(document.querySelector(".wrap"));}catch(err){}}
+
+  function start(){
+    collect();
+    units.forEach(function(u,i){u.seed=i*1.7;});
+    const rp=Q.get("ripple");
+    if(rp){
+      const pp=rp.split(",");
+      setTimeout(function(){pulse(parseFloat(pp[0])||innerWidth/2,parseFloat(pp[1])||innerHeight*0.35,parseFloat(pp[2])||0);},60);
+    }
+  }
+  if(document.fonts&&document.fonts.ready){document.fonts.ready.then(start).catch(start);}
+  else{setTimeout(start,320);}
 })();
 
 /* ── ASCII 涟漪：把 67 化成字符网格，指针扫过像水面 ── */
@@ -1401,10 +1509,14 @@ if(!STILL){
     {t:"67 人 · 七题 · 厕所异味 71.6% · 久站 31.3% · 与浴室温差 28.4% · 无 19.4% · 其它 1.5% · 直接就地吹 50.8% · 先回宿舍 43.3% · 自然干 6.0% · 换楼层 53.7% · 不吹了 16.4% · 每周 2–4 次 55.2% · 从没跑空 38.8% · 从没被打扰 65.7% · ", ts:"67 人 · 七题 · 厕所异味 71.6% · 久站 31.3% · 直接吹 50.8% · 换楼层 53.7% · 被打扰 65.7% · ", r:1.02, k:.60, rz: .05, sp: .045, fill:.95}
   ];
   var W=0,H=0,dpr=1,Rb=250,fs=11,gR=100;
+  /* 3 层同心球面：115 + 67 + 32 = 214 点 */
+  var SHELLS=[{n:115,s:1.00,sp:1.00,a:1.00},{n:67,s:.74,sp:1.36,a:.92},{n:32,s:.50,sp:1.78,a:.86}];
   var globe=[];
-  (function(){ var n=67,ga=Math.PI*(3-Math.sqrt(5));
-    for(var i=0;i<n;i++){ var y=1-(i/(n-1))*2, rr=Math.sqrt(Math.max(0,1-y*y)), th=ga*i;
-      globe.push([Math.cos(th)*rr,y,Math.sin(th)*rr]); } })();
+  (function(){ var ga=Math.PI*(3-Math.sqrt(5));
+    for(var k=0;k<SHELLS.length;k++){ var sh=SHELLS[k];
+      for(var i=0;i<sh.n;i++){
+        var y=1-(i/(sh.n-1))*2, rr=Math.sqrt(Math.max(0,1-y*y)), th=ga*i+k*0.9;
+        globe.push([Math.cos(th)*rr,y,Math.sin(th)*rr,k]); } } })();
 
   var vel=0, tilt=0, tiltBias=0, pulse=0, gspin=0.7;
   var ptr={x:-1e4,y:-1e4}, drag=null, moved=0;
@@ -1509,18 +1621,24 @@ if(!STILL){
 
   function drawGlobe(){
     var cx=W/2, cy=H/2+6, tg=0.42+tilt, rz=-0.18;
-    var cs=Math.cos(gspin), sn=Math.sin(gspin);
+    var ct=Math.cos(tg), st=Math.sin(tg), cr=Math.cos(rz), sr=Math.sin(rz);
+    var buf=[];
     for(var i=0;i<globe.length;i++){
-      var p=globe[i];
+      var p=globe[i], sh=SHELLS[p[3]];
+      var a=gspin*sh.sp, cs=Math.cos(a), sn=Math.sin(a);
       var x=p[0]*cs+p[2]*sn, z=-p[0]*sn+p[2]*cs, y=p[1];
-      var y1=y*Math.cos(tg)-z*Math.sin(tg), z1=y*Math.sin(tg)+z*Math.cos(tg);
-      var x2=x*Math.cos(rz)-y1*Math.sin(rz), y2=x*Math.sin(rz)+y1*Math.cos(rz);
-      var d=(z1+1)/2;
-      var rr=(2.0+1.8*d)*(1+pulse*0.45);
+      var y1=y*ct-z*st, z1=y*st+z*ct;
+      var x2=x*cr-y1*sr, y2=x*sr+y1*cr;
+      buf.push([cx+x2*gR*sh.s, cy+y2*gR*sh.s, z1, sh]);
+    }
+    buf.sort(function(A,B){return A[2]-B[2];});
+    for(var j=0;j<buf.length;j++){
+      var o=buf[j], d=(o[2]+1)/2;
+      var rr=Math.max(0.9,(1.65+1.05*d)*o[3].s*(1+pulse*0.5));
       ctx.beginPath();
-      ctx.arc(cx+x2*gR, cy+y2*gR, rr, 0, 6.2832);
+      ctx.arc(o[0],o[1],rr,0,6.2832);
       ctx.fillStyle=INK;
-      ctx.globalAlpha=0.34+0.66*d;
+      ctx.globalAlpha=(0.26+0.74*d)*o[3].a;
       ctx.fill();
     }
     ctx.globalAlpha=1;
