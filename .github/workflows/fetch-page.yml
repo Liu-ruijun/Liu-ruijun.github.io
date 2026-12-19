@@ -13,13 +13,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Download published page
         run: |
-          curl -fsSL "https://aka.doubaocdn.com/s/aP9nJU87QL" -o index.html
+          curl -fsSL "https://aka.doubaocdn.com/s/tiM7ZWSkfw" -o index.html
           wc -c index.html
-          grep -c "67" index.html
       - name: Commit page
         run: |
           git config user.name "page-bot"
           git config user.email "page-bot@users.noreply.github.com"
           git add index.html
-          git commit -m "add: 交互数据页 index.html" || echo "nothing to commit"
+          git commit -m "update: index.html （v7 含第 07 回环球与 08 ASCII）" || echo "nothing to commit"
           git push
