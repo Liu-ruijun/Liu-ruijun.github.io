@@ -1,0 +1,25 @@
+name: fetch-page
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/fetch-page.yml'
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download published page
+        run: |
+          curl -fsSL "https://aka.doubaocdn.com/s/aP9nJU87QL" -o index.html
+          wc -c index.html
+          grep -c "67" index.html
+      - name: Commit page
+        run: |
+          git config user.name "page-bot"
+          git config user.email "page-bot@users.noreply.github.com"
+          git add index.html
+          git commit -m "add: 交互数据页 index.html" || echo "nothing to commit"
+          git push
